@@ -1,0 +1,73 @@
+services:
+  douyin-crawler:
+    build:
+      context: .
+    image: douyin-nlp-crawler:latest
+    container_name: douyin-nlp-crawler
+    working_dir: /app
+    environment:
+      PYTHONUNBUFFERED: "1"
+      ENABLE_CDP_MODE: "false"
+      POSTGRES_DB_HOST: "postgres"
+      QR_CODE_OUTPUT_PATH: /app/data/douyin_login_qrcode.png
+    volumes:
+      - ./data:/app/data
+      - ./browser_data:/app/browser_data
+      - ./.env:/app/.env:ro
+    command:
+      - uv
+      - run
+      - python
+      - main.py
+      - --help
+    stdin_open: true
+    tty: true
+    shm_size: "1gb"
+
+  crawler-ui:
+    build:
+      context: .
+    image: douyin-nlp-crawler:latest
+    container_name: douyin-nlp-crawler-ui
+    working_dir: /app
+    init: true
+    restart: unless-stopped
+    environment:
+      PYTHONUNBUFFERED: "1"
+      ENABLE_CDP_MODE: "true"
+      CUSTOM_BROWSER_PATH: /usr/local/bin/chromium
+      DISPLAY: ":99"
+      CRAWLER_UI_HOST: "0.0.0.0"
+      CRAWLER_UI_PORT: "8000"
+      CRAWLER_UI_BROWSER_URL: http://127.0.0.1:7900/vnc.html?autoconnect=1&resize=scale
+      POSTGRES_DB_HOST: "postgres"
+      QR_CODE_OUTPUT_PATH: /app/data/douyin_login_qrcode.png
+    volumes:
+      - ./data:/app/data
+      - ./browser_data:/app/browser_data
+    ports:
+      - "127.0.0.1:${CRAWLER_UI_PORT:-8000}:8000"
+      - "127.0.0.1:${CRAWLER_BROWSER_PORT:-7900}:7900"
+    shm_size: "1gb"
+    entrypoint:
+      - /app/docker/entrypoint-ui.sh
+    command:
+      - uv
+      - run
+      - python
+      - web_app.py
+
+  postgres:
+    image: postgres:15
+    container_name: douyin-nlp-crawler-db
+    profiles:
+      - db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_DB_PWD:-123456}
+      POSTGRES_DB: ${POSTGRES_DB_NAME:-douyin_nlp_crawler}
+    ports:
+      - "${POSTGRES_DB_PORT:-5432}:5432"
+    volumes:
+      - ./db_data:/var/lib/postgresql/data

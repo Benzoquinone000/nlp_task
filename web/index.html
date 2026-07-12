@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>抖音文本采集控制台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-block">
+      <span class="brand-rule" aria-hidden="true"></span>
+      <div>
+        <h1>抖音文本采集控制台</h1>
+        <p>Douyin NLP Crawler</p>
+      </div>
+    </div>
+    <div class="status-badge" id="statusBadge" data-state="idle">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="statusText">空闲</span>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <aside class="control-pane">
+      <form id="crawlForm" autocomplete="off">
+        <section class="form-section">
+          <h2>采集范围</h2>
+          <div class="segmented" id="modeControl" role="tablist" aria-label="采集模式">
+            <button type="button" role="tab" data-value="search" aria-selected="true">关键词</button>
+            <button type="button" role="tab" data-value="detail" aria-selected="false">指定视频</button>
+            <button type="button" role="tab" data-value="creator" aria-selected="false">创作者</button>
+          </div>
+
+          <label class="field-label" for="targetInput" id="targetLabel">关键词</label>
+          <textarea id="targetInput" rows="3" required spellcheck="false" placeholder="人工智能,校园生活"></textarea>
+
+          <div class="field-row" id="startPageRow">
+            <div>
+              <label class="field-label" for="startPage">起始页</label>
+              <input id="startPage" type="number" min="1" max="10000" value="1">
+            </div>
+            <div>
+              <label class="field-label" for="storageSelect">结果格式</label>
+              <select id="storageSelect">
+                <option value="json">JSONL</option>
+                <option value="csv">CSV</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h2>登录</h2>
+          <div class="segmented" id="loginControl" role="tablist" aria-label="登录方式">
+            <button type="button" role="tab" data-value="cookie" aria-selected="true">Cookie</button>
+            <button type="button" role="tab" data-value="qrcode" aria-selected="false">二维码</button>
+          </div>
+
+          <div id="cookieField">
+            <label class="field-label" for="cookieInput">Cookie</label>
+            <input id="cookieInput" type="password" autocomplete="new-password" spellcheck="false">
+            <label class="check-line compact-check">
+              <input type="checkbox" id="showCookie">
+              <span>显示 Cookie</span>
+            </label>
+          </div>
+          <p class="field-warning" id="loginWarning" hidden></p>
+
+          <div class="browser-login" id="browserLogin" hidden>
+            <a id="browserLoginLink" href="http://127.0.0.1:7900/vnc.html?autoconnect=1&amp;resize=scale" target="_blank" rel="noreferrer">打开登录浏览器</a>
+            <span>首次登录后会保存状态</span>
+          </div>
+
+          <button class="text-button reset-login-button" id="resetLoginButton" type="button">重置登录状态</button>
+
+          <div class="qr-preview" id="qrPreview" hidden>
+            <img id="qrImage" alt="抖音登录二维码">
+            <a id="qrLink" href="#" target="_blank" rel="noreferrer">打开二维码</a>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <h2>采集选项</h2>
+          <label class="switch-line">
+            <span>
+              <strong>一级评论</strong>
+              <small>采集评论文本及用户信息</small>
+            </span>
+            <input type="checkbox" id="commentsToggle" checked>
+          </label>
+          <label class="switch-line">
+            <span>
+              <strong>二级回复</strong>
+              <small>保留父评论和回复关系</small>
+            </span>
+            <input type="checkbox" id="subCommentsToggle">
+          </label>
+          <label class="switch-line">
+            <span>
+              <strong>无头浏览器</strong>
+              <small>Cookie 任务可开启</small>
+            </span>
+            <input type="checkbox" id="headlessToggle" checked>
+          </label>
+        </section>
+
+        <p class="form-error" id="formError" role="alert"></p>
+        <div class="command-row">
+          <button class="primary-button" id="startButton" type="submit">开始爬取</button>
+          <button class="danger-button" id="stopButton" type="button" disabled>停止任务</button>
+        </div>
+      </form>
+    </aside>
+
+    <section class="workspace-pane">
+      <div class="summary-strip">
+        <div>
+          <span>任务状态</span>
+          <strong id="summaryState">空闲</strong>
+        </div>
+        <div>
+          <span>运行时间</span>
+          <strong id="summaryElapsed">00:00</strong>
+        </div>
+        <div>
+          <span>当前模式</span>
+          <strong id="summaryMode">未开始</strong>
+        </div>
+        <div>
+          <span>结果文件</span>
+          <strong id="summaryFiles">0</strong>
+        </div>
+      </div>
+
+      <section class="log-section">
+        <div class="section-bar">
+          <h2>运行日志</h2>
+          <label class="check-line">
+            <input type="checkbox" id="autoScroll" checked>
+            <span>自动滚动</span>
+          </label>
+        </div>
+        <pre id="logOutput" aria-live="polite">等待任务启动...</pre>
+      </section>
+
+      <section class="result-section">
+        <div class="section-bar">
+          <h2>结果文件</h2>
+          <button class="text-button" id="refreshButton" type="button">刷新</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>文件</th>
+                <th>大小</th>
+                <th>更新时间</th>
+                <th><span class="visually-hidden">操作</span></th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody">
+              <tr><td colspan="4" class="empty-cell">暂无结果文件</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
